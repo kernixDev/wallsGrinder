@@ -37,7 +37,7 @@ pixelScans = {
     "attack": {"pos": (156, 981), "color": white},
     "endAttack": {"pos": (202, 776), "color": white}, 
     "returnHome": {"pos": (936, 905), "color": white},
-    "connectionLost": {"pos": (558, 622), "color": (209, 228, 255)},
+    "connectionLost": {"pos": (605, 618), "color": (137, 151, 169)},
     "starBonus": {"pos": (981, 865), "color": (215, 245, 121)},
     "otherDevice": {"pos": (569, 616), "color": (193, 212, 237)},
     "clanCapital": {"pos": (858, 104), "color": (251, 118, 98)}
@@ -80,6 +80,7 @@ troopsSpawnCoords = [
 ]
 
 attacking = False
+searching = False
 
 wallsresourceCoords1080 = {
     "gold": (1052, 752),
@@ -97,6 +98,7 @@ def printLog(*args):
     except Exception as e:
         print(f"met exception {e} in printLog({message})")
 
+
 def scrollDown(n: int) -> None:
     """
         Scrolls down n amounts of time every .5 seconds
@@ -106,6 +108,7 @@ def scrollDown(n: int) -> None:
     for _ in range(n):
         ctypes.windll.user32.mouse_event(0x0800, 0, 0, -120, 0)
         time.sleep(0.5)
+
 
 def findWalls() -> None:
     """
@@ -124,7 +127,6 @@ def findWalls() -> None:
                 for resource in resources:
                     GrabWallsInMenu(resource)
 
-            startAttack()
 
 def GrabWallsInMenu(resource: str, ) -> None:
     """
@@ -170,6 +172,7 @@ def GrabWallsInMenu(resource: str, ) -> None:
 
         if wallsFound:
             upgradeWalls(resource)
+
 
 def upgradeWalls(resource: str) -> None:
     """
@@ -223,6 +226,7 @@ def upgradeWalls(resource: str) -> None:
     p.keyUp('ctrl')
     p.click(1830, 53)
 
+
 def startAttack() -> None:
     """
         Navigates through the Start Attack menu, in order to start seeking bases
@@ -238,24 +242,25 @@ def startAttack() -> None:
     duration = int(time.time() - sessionStart)
     printLog(f"Attacked {attacksCount} bases this session\nSession has been running for {duration // (60 * 60):02d}:{duration // 60 % 60:02d}:{duration % 60:02d}")
 
+
 def findTarget(attacking: bool) -> bool:
     """
         Compares base's resources to a set minimum value, attacks if resources are higher or equal to the desired amount
-        Params: 
-            attacking: boolean
     """
     if not attacking:
         gold, elixir = scanResources()
 
         if int(gold) >= requirement and int(elixir) >= requirement:
             spawnTroops()
-            return True
+
+            return False
 
         else:
             if p.pixel(1661, 724) == (255, 203, 76):
                 p.click(1661, 724)
 
     return attacking
+
 
 def scanResources():
     """
@@ -283,13 +288,18 @@ def scanResources():
 
     return gold or "0", elixir or "0"
 
+
 def spawnTroops() -> None:
     """
-        Spawns troops all around base, using set spawns + a random humanization pattern to avoid bot detection, times out after 30 seconds
+        Spawns troops all around base, using set spawns + a random humanization pattern to avoid bot detection
     """
+    global attacking, searching
+
     start = time.time()
     stop = False
+
     p.click(troopx, troopy)
+
     for _ in range(9):
 
         if disconnectCheck():
@@ -297,28 +307,37 @@ def spawnTroops() -> None:
             break
 
         for coord in troopsSpawnCoords:
-            p.click(coord[0] + random.randint(1, 30), coord[1] + random.randint(1, 30))
+            p.click(
+                coord[0] + random.randint(1, 30),
+                coord[1] + random.randint(1, 30)
+            )
 
     while not stop:
+
         # Game over screen
         if p.pixel(936, 905) == white:
             stop = True
 
         # Got one star
         elif p.pixel(1582, 781) == (218, 224, 236):
-            printLog(f'Stopped attack due to getting a star')
+            printLog('Stopped attack due to getting a star')
             stop = True
-            
-            p.click(202, 776)   # Red end attack button in the bottom right
-            p.click(1129, 672)  # Confirm end attack green button
+
+            p.click(202, 776)
+            p.click(1129, 672)
 
         # Timeout
         elif time.time() - start > timeout:
             printLog(f'Stopped attack due to timeout ({timeout}s)')
             stop = True
 
-            p.click(202, 776)   # Red end attack button in the bottom right
-            p.click(1129, 672)  # Confirm end attack green button
+            p.click(202, 776)
+            p.click(1129, 672)
+
+
+    attacking = False
+    searching = False
+
 
 def disconnectCheck() -> bool:
     """
@@ -333,17 +352,22 @@ while True:
 
     for name, data in pixelScans.items():
         color = p.pixel(*data["pos"])
+
         if color == data["color"]:
-            if name == "attack" and p.pixel(660, 575) != (255, 245, 175):
+
+            if name == "attack" and not searching:
+                searching = True
                 findWalls()
                 startAttack()
+                time.sleep(0.4)
 
             elif name == "endAttack":
                 attacking = findTarget(attacking)
 
-            elif name == "returnHome": 
+            elif name == "returnHome":
                 p.click(data["pos"])
                 attacking = False
+                searching = False
 
             elif name == "connectionLost":
                 p.click(data["pos"])
