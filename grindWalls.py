@@ -7,8 +7,16 @@ import ctypes
 import cv2
 import numpy as np
 import re
+import json
+import requests
 
 ocr = RapidOCR(providers=["CUDAExecutionProvider"])
+
+requirement = 800_000
+timeout = 27
+attacksCount = 0
+totalWalls = 0
+sessionStart = time.time()
 
 buildersBbox = (1649, 794, 1676, 818)
 elixirBbox = (163, 230, 312, 259)
@@ -19,6 +27,10 @@ template = cv2.imread(
     cv2.IMREAD_GRAYSCALE
 )
 
+with open("webhook.json", "r") as f:
+    data = json.load(f)
+    webhookUrl = data[0]["webhookUrl"]
+
 white = (255, 255, 255)
 
 pixelScans = {
@@ -27,7 +39,8 @@ pixelScans = {
     "returnHome": {"pos": (936, 905), "color": white},
     "connectionLost": {"pos": (558, 622), "color": (209, 228, 255)},
     "starBonus": {"pos": (981, 865), "color": (215, 245, 121)},
-    "otherDevice": {"pos": (570, 687), "color": (193, 211, 236)}
+    "otherDevice": {"pos": (569, 616), "color": (193, 212, 237)},
+    "clanCapital": {"pos": (858, 104), "color": (251, 118, 98)}
 }
 
 startAttackCoords = [
@@ -37,13 +50,13 @@ startAttackCoords = [
 ]
 
 resources = {
-    "gold": (570, 854),
-    "elixir": (763, 856)
+    "gold": (1138, 752),
+    "elixir": (1332, 752)
     }
 
 buildButton = (1703, 980)
-buildFilter = (1397, 68)
-upgradeMore = (955, 724)
+buildFilter = (1449, 67)
+upgradeMore = (975, 859)
 
 troopx, troopy = 292, 931
 
@@ -72,6 +85,17 @@ wallsresourceCoords1080 = {
     "gold": (1052, 752),
     "elixir": (1247, 749)
 }
+
+def printLog(*args):
+    print(*args)
+    message = [i for i in args]
+    data = {
+        "content": " ".join(message)
+    }
+    try:
+        requests.post(webhookUrl, json=data)
+    except Exception as e:
+        print(f"met exception {e} in printLog({message})")
 
 def scrollDown(n: int) -> None:
     """
@@ -102,11 +126,11 @@ def findWalls() -> None:
 
             startAttack()
 
-def GrabWallsInMenu(resource: str) -> None:
+def GrabWallsInMenu(resource: str, ) -> None:
     """
         Finds walls in the buildings overview menu
         Params:
-            resource: string ('gold' or 'elixir')
+            resource: string ('gold' or 'elixir'),
     """
     wallsFound = False
     counter = 0
@@ -115,13 +139,13 @@ def GrabWallsInMenu(resource: str) -> None:
 
         # Filters buildings by minimum cost --> lower level walls get upgraded first
         time.sleep(0.4)
-        if p.pixel(*buildFilter) == (136, 126, 117):
+        if p.pixel(*buildFilter) == (136, 125, 116):
             p.click(*buildFilter)
-            p.click(1061, 663)
+            p.click(813, 665)
             p.click(1630, 499)
 
         p.moveTo(1615, 489)
-        while not wallsFound and counter != 8:
+        while not wallsFound and counter != 12:
             scrollDown(1)
             counter += 1
             img = ImageGrab.grab(bbox=buildingsBbox)
@@ -150,47 +174,69 @@ def GrabWallsInMenu(resource: str) -> None:
 def upgradeWalls(resource: str) -> None:
     """
         Upgrades walls the maximum amount of time it can afford to, then resets the camera zoom
+        Params:
+            resource: str,
     """
+    global totalWalls
+
+    if p.pixel(1817, 7) == (32, 32, 32):
+        p.click(1817, 72)
+
+    time.sleep(0.2)
+
     if p.pixel(*upgradeMore) == white:
         p.click(*upgradeMore)
 
     resourcePixel = resources[resource]
     counter = 0 
     time.sleep(0.2)
+
     while p.pixel(*resourcePixel) == white and counter != 20:
         counter += 1
-        p.click(911, 725) # Add +1 wall button
+        p.click(977, 861) # Add +1 wall button
+        print("upg more: ", p.pixel(977, 861))
+        if p.pixel(977, 861) != white:
+            break
         time.sleep(0.1)
-
+        
     # If loop above did not end because of timeout OR if "add +1 wall" button is red (meaning your resources are full)
-    if counter != 20 or p.pixel(902, 785) == (255, 136, 127):
+    if (counter != 20 or p.pixel(902, 785) == (255, 136, 127)) and counter != 0:
+        p.click(527, 768) # Remove -1 wall button
         p.click(*resourcePixel)
+        totalWalls += counter - 1
+        if totalWalls == 0:
+            totalWalls = 1
         time.sleep(0.2)
+        
         if p.pixel(1141, 677) == white:
             p.click(1147, 677)
+            duration = int(time.time() - sessionStart)
+            printLog(f"Upgraded {totalWalls} walls this session\nAveraging a total of 1 wall per {duration // totalWalls}s")
 
-            #
-            # Add confirming upgrade here
-            #
 
     time.sleep(1)
-    p.click(1727, 434)
     # Move away from walls and dezoom in order to attack properly
-    p.click(1816, 71)
+    p.click(1830, 53)
     p.moveTo(1920//2, 1080//2)
     p.keyDown('ctrl')
     scrollDown(5)
     p.keyUp('ctrl')
-    p.click(866, 1007)
+    p.click(1830, 53)
 
 def startAttack() -> None:
     """
         Navigates through the Start Attack menu, in order to start seeking bases
     """
+    global attacksCount
     p.click(1920//2, 1080//2)
     for i in range(len(startAttackCoords)):
         time.sleep(0.25)
-        p.click(*startAttackCoords[i]) if p.pixel(*startAttackCoords[i]) == white else print(f"Button {i+1} failed in function startAttack()")
+        p.click(*startAttackCoords[i]) if p.pixel(*startAttackCoords[i]) == white else None
+
+    attacksCount += 1
+    time.sleep(0.5)
+    duration = int(time.time() - sessionStart)
+    printLog(f"Attacked {attacksCount} bases this session\nSession has been running for {duration // (60 * 60):02d}:{duration // 60 % 60:02d}:{duration % 60:02d}")
 
 def findTarget(attacking: bool) -> bool:
     """
@@ -201,7 +247,7 @@ def findTarget(attacking: bool) -> bool:
     if not attacking:
         gold, elixir = scanResources()
 
-        if int(gold) >= 600000 and int(elixir) >= 600000:
+        if int(gold) >= requirement and int(elixir) >= requirement:
             spawnTroops()
             return True
 
@@ -232,23 +278,47 @@ def scanResources():
     if elixirResult:
         elixir = re.sub(r"[^0-9]", "", elixirResult[0][0])
 
-    print("Gold:", gold)
-    print("Elixir:", elixir)
+    # Not printLog because this would spam the webhook unnecessarily
+    print(f"Gold: {gold}\nElixir: {elixir}")
 
     return gold or "0", elixir or "0"
 
 def spawnTroops() -> None:
     """
-        Spawns troops all around base, using set spawns + a random humanization pattern to avoid bot detection
+        Spawns troops all around base, using set spawns + a random humanization pattern to avoid bot detection, times out after 30 seconds
     """
+    start = time.time()
+    stop = False
     p.click(troopx, troopy)
     for _ in range(9):
 
         if disconnectCheck():
+            attacking = False
             break
 
         for coord in troopsSpawnCoords:
             p.click(coord[0] + random.randint(1, 30), coord[1] + random.randint(1, 30))
+
+    while not stop:
+        # Game over screen
+        if p.pixel(936, 905) == white:
+            stop = True
+
+        # Got one star
+        elif p.pixel(1582, 781) == (218, 224, 236):
+            printLog(f'Stopped attack due to getting a star')
+            stop = True
+            
+            p.click(202, 776)   # Red end attack button in the bottom right
+            p.click(1129, 672)  # Confirm end attack green button
+
+        # Timeout
+        elif time.time() - start > timeout:
+            printLog(f'Stopped attack due to timeout ({timeout}s)')
+            stop = True
+
+            p.click(202, 776)   # Red end attack button in the bottom right
+            p.click(1129, 672)  # Confirm end attack green button
 
 def disconnectCheck() -> bool:
     """
@@ -265,6 +335,7 @@ while True:
         color = p.pixel(*data["pos"])
         if color == data["color"]:
             if name == "attack" and p.pixel(660, 575) != (255, 245, 175):
+                findWalls()
                 startAttack()
 
             elif name == "endAttack":
@@ -282,7 +353,10 @@ while True:
 
             elif name == "otherDevice":
                 attacking = False
-                print('Other device logged in. Sleeping for 5 minutes...')
+                printLog('Other device logged in. Sleeping for 5 minutes...')
                 time.sleep(300)
                 p.click(data["pos"])
 
+            elif name == "clanCapital":
+                p.click(182, 945)
+                printLog("Exited clan capital")
