@@ -233,9 +233,15 @@ def startAttack() -> None:
     """
     global attacksCount
     p.click(1920//2, 1080//2)
-    for i in range(len(startAttackCoords)):
-        time.sleep(0.25)
-        p.click(*startAttackCoords[i]) if p.pixel(*startAttackCoords[i]) == white else None
+    found = False
+    iteration = 0
+    while not found or iteration != 5:
+        for i in range(len(startAttackCoords)):
+            time.sleep(0.25)
+            if p.pixel(*startAttackCoords[i]) == white and i == 2:
+                found = True
+            p.click(*startAttackCoords[i]) if p.pixel(*startAttackCoords[i]) == white else None
+        iteration += 1
 
     attacksCount += 1
     time.sleep(0.5)
@@ -300,7 +306,7 @@ def spawnTroops() -> None:
 
     p.click(troopx, troopy)
 
-    for _ in range(9):
+    for _ in range(5):
 
         if disconnectCheck():
             attacking = False
@@ -371,12 +377,15 @@ while True:
 
             elif name == "connectionLost":
                 p.click(data["pos"])
+                attacking = False
+                searching = False
 
             elif name == "starBonus":
                 p.click(data["pos"])
 
             elif name == "otherDevice":
                 attacking = False
+                searching = False
                 printLog('Other device logged in. Sleeping for 5 minutes...')
                 time.sleep(300)
                 p.click(data["pos"])
