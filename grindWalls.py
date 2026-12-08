@@ -49,6 +49,10 @@ startAttackCoords = [
     (1613, 920)
 ]
 
+# Resources coords may be offset if walls arent in a row,
+# just make sure you're using a base where all of your
+# walls are all in a row together
+
 resources = {
     "gold": (1138, 752),
     "elixir": (1332, 752)
@@ -56,7 +60,7 @@ resources = {
 
 buildButton = (1703, 980)
 buildFilter = (1449, 67)
-upgradeMore = (975, 859)
+upgradeMore = (975, 850)
 
 troopx, troopy = 292, 931
 
@@ -182,7 +186,7 @@ def upgradeWalls(resource: str) -> None:
     """
     global totalWalls
 
-    if p.pixel(1817, 7) == (32, 32, 32):
+    if p.pixel(1817, 72) == (248, 248, 251):
         p.click(1817, 72)
 
     time.sleep(0.2)
@@ -193,8 +197,10 @@ def upgradeWalls(resource: str) -> None:
     resourcePixel = resources[resource]
     counter = 0 
     time.sleep(0.2)
+    print(p.pixel(*resourcePixel))
 
     while p.pixel(*resourcePixel) == white and counter != 20:
+        print("WENT INTO THE LOOP")
         counter += 1
         p.click(977, 861) # Add +1 wall button
         print("upg more: ", p.pixel(977, 861))
