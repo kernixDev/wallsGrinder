@@ -1,6 +1,6 @@
-def rewardsSelection(pixelScans):
+def rewardsSelection():
     pos = {
-    "choiceLeft": {"pos": (708, 398), "color": (234, 169, 118)}
+    "choiceLeft": {"pos": (707, 402), "color": (233, 168, 116)}
     }
 
-    pixelScans.update(pos)
+    return pos

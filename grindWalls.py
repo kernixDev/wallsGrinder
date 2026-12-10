@@ -39,14 +39,16 @@ pixelScans = {
     "endAttack": {"pos": (202, 776), "color": white}, 
     "returnHome": {"pos": (936, 905), "color": white},
     "connectionLost": {"pos": (605, 618), "color": (137, 151, 169)},
-    "starBonus": {"pos": (981, 865), "color": (215, 245, 121)},
+    "starBonus": {"pos": (954, 817), "color": white},
     "otherDevice": {"pos": (569, 616), "color": (193, 212, 237)},
     "clanCapital": {"pos": (858, 104), "color": (251, 118, 98)},
-    "magicSnack": {"pos": (1066, 871), "color": (192, 151, 48)}
+    "magicSnack": {"pos": (1070, 868), "color": (189, 148, 44)},
+    "magicSnackContinue": {"pos": (907, 889), "color": white},
+    "unlockFromStart": {"pos": (1411, 947), "color": (128, 128, 114)}
 }
 
 # Adding event coord:
-rewardsSelection(pixelScans)
+rewardsSelection = rewardsSelection()
 
 
 startAttackCoords = [
@@ -247,7 +249,7 @@ def startAttack() -> None:
     p.click(1920//2, 1080//2)
     found = False
     iteration = 0
-    while not found or iteration != 5:
+    while not found and iteration < 5:
         for i in range(len(startAttackCoords)):
             time.sleep(0.25)
             if p.pixel(*startAttackCoords[i]) == white and i == 2:
@@ -332,6 +334,12 @@ def spawnTroops() -> None:
 
     while not stop:
 
+        # Pick best reward
+        for choice in rewardsSelection:
+            choiceData = rewardsSelection[choice]
+            if p.pixel(*choiceData["pos"]) == choiceData["color"]:
+                p.click(*choiceData["pos"])
+
         # Game over screen
         if p.pixel(936, 905) == white:
             stop = True
@@ -405,6 +413,3 @@ while True:
             elif name == "clanCapital":
                 p.click(182, 945)
                 printLog("Exited clan capital")
-
-            else:
-                p.click(data["pos"])
