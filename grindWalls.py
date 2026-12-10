@@ -9,6 +9,7 @@ import numpy as np
 import re
 import json
 import requests
+from events import rewardsSelection
 
 ocr = RapidOCR(providers=["CUDAExecutionProvider"])
 
@@ -40,8 +41,13 @@ pixelScans = {
     "connectionLost": {"pos": (605, 618), "color": (137, 151, 169)},
     "starBonus": {"pos": (981, 865), "color": (215, 245, 121)},
     "otherDevice": {"pos": (569, 616), "color": (193, 212, 237)},
-    "clanCapital": {"pos": (858, 104), "color": (251, 118, 98)}
+    "clanCapital": {"pos": (858, 104), "color": (251, 118, 98)},
+    "magicSnack": {"pos": (1066, 871), "color": (192, 151, 48)}
 }
+
+# Adding event coord:
+rewardsSelection(pixelScans)
+
 
 startAttackCoords = [
     (155, 982),
@@ -399,3 +405,6 @@ while True:
             elif name == "clanCapital":
                 p.click(182, 945)
                 printLog("Exited clan capital")
+
+            else:
+                p.click(data["pos"])
